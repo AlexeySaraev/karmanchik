@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+const {hatch,care,result,normalizePet}=require('./core.js');
+const t=1000, hour=3600000;
+const old=hatch(0,'Старый',t); delete old.played; delete old.rested; delete old.personality;
+assert.equal(normalizePet(old).personality,null);
+let active=old;
+for(let i=0;i<2;i++)active=care(active,'play',t)[0];
+assert.equal(active.personality,null);
+assert.equal(care(active,'play',t)[0].played,2);
+assert.equal(result(active,0,t).played,2);
+active=result(active,1,t);
+assert.equal(active.personality,'playful');
+assert.equal(normalizePet(JSON.parse(JSON.stringify(active))).personality,'playful');
+let sleepy=old;
+for(let i=0;i<3;i++){sleepy=care(sleepy,'sleep',t)[0];sleepy=care(sleepy,'sleep',t)[0];}
+assert.equal(sleepy.rested,3);
+assert.equal(sleepy.personality,'sleepy');
+assert.equal(normalizePet(JSON.parse(JSON.stringify(sleepy))).personality,'sleepy');
+assert.equal(result(sleepy,1,t+hour).personality,'sleepy');
+assert.equal(normalizePet({...old,played:NaN,rested:-1,personality:'__proto__'}).personality,null);
+console.log('10 personality checks passed');

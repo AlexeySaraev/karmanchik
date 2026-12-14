@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,12 +65,14 @@ private class PetDisk(ctx:Context){
     fun stat(name:String,def:Double)=p.optDouble(name,def).takeIf(Double::isFinite)?.coerceIn(0.0,100.0)?:def
     Pet(kind,p.optString("name",kind.title).trim().take(18).ifBlank{kind.title},stat("fed",82.0),stat("clean",90.0),
       stat("mood",75.0),stat("energy",84.0),p.optInt("xp").coerceIn(0,99999),t,p.optLong("touched",t).coerceAtLeast(t),p.optBoolean("sleeping"),
-      p.optInt("high").coerceIn(0,30),p.optInt("gains").coerceIn(0,99999))
+      p.optInt("high").coerceIn(0,30),p.optInt("gains").coerceIn(0,99999),p.optInt("played").coerceIn(0,99999),
+      p.optInt("rested").coerceIn(0,99999),Personality.entries.firstOrNull{it.name==p.optString("personality")})
  }.getOrNull()
  fun save(p:Pet){
     pref.edit().putString("pet",JSONObject().put("species",p.species.name).put("name",p.name).put("fed",p.fed)
        .put("clean",p.clean).put("mood",p.mood).put("energy",p.energy).put("xp",p.xp).put("since",p.since)
-       .put("touched",p.touched).put("sleeping",p.sleeping).put("high",p.high).put("gains",p.gains).toString()).apply()
+       .put("touched",p.touched).put("sleeping",p.sleeping).put("high",p.high).put("gains",p.gains).put("played",p.played).put("rested",p.rested)
+       .put("personality",p.personality?.name).toString()).apply()
  }
  fun remove(){pref.edit().remove("pet").apply()}
 }
@@ -191,6 +194,14 @@ private fun PocketPet(disk:PetDisk,active:Boolean){
 @Composable private fun PetRoom(p:Pet,toast:String,pulse:Int,effect:String){
  val grad=if(p.sleeping)listOf(Color(0xff272449),Color(0xff483a75),Color(0xff554b8e)) else listOf(Color(0xfffaf5ff),Color(0xffded5fb),Color(0xffc6b6f2))
  val text=if(p.sleeping) Color(0xffffeefc)else NightInk
+ val label=p.personality?.let{it.title+if(p.sleeping) "" else " · "+it.greeting} ?: "Характер формируется"
+ val bounce=if(!p.sleeping&&p.personality!=null){
+    val motion=rememberInfiniteTransition(label="характер")
+    val phase by motion.animateFloat(0f,1f,infiniteRepeatable(tween(if(p.personality==Personality.PLAYFUL)440 else 1450,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="движение")
+    phase
+ } else 0f
+ val hop=if(!p.sleeping&&p.personality==Personality.PLAYFUL) bounce*16 else 0f
+ val tilt=if(!p.sleeping&&p.personality==Personality.SLEEPY) (bounce-.5f)*14 else 0f
  val ageSize by animateDpAsState(when(p.stage){"Взрослый"->192.dp;"Подросток"->177.dp;else->161.dp},label="рост")
  Box(Modifier.fillMaxWidth().shadow(10.dp,CardShape).clip(CardShape).background(Brush.linearGradient(grad)).height(240.dp)){
   RoomLights(Modifier.fillMaxSize(),p.sleeping)
@@ -198,12 +209,13 @@ private fun PocketPet(disk:PetDisk,active:Boolean){
    Column(Modifier.weight(1f)){
     Text(p.name,fontWeight=FontWeight.Black,fontSize=24.sp,color=text,maxLines=1,overflow=TextOverflow.Ellipsis)
     Text(p.species.kind,fontWeight=FontWeight.SemiBold,color=text.copy(alpha=.73f),fontSize=12.sp)
+    Text(label,fontWeight=FontWeight.SemiBold,color=text.copy(alpha=.73f),fontSize=12.sp)
    }
    Surface(color=Color.White.copy(alpha=if(p.sleeping).18f else .62f),shape=CircleShape){
     Text((if(p.sleeping) "☾ " else "✦ ")+p.stage,Modifier.padding(horizontal=11.dp,vertical=7.dp),fontWeight=FontWeight.Bold,color=text,fontSize=12.sp)
    }
   }
-  PetArt(p.species,Modifier.align(Alignment.Center).offset(y=14.dp).size(ageSize,ageSize*.84f),
+  PetArt(p.species,Modifier.align(Alignment.Center).offset(y=(14f-hop).dp).rotate(tilt).size(ageSize,ageSize*.84f),
     sleep=p.sleeping,energy=p.energy,effect=effect,pulse=pulse)
   AnimatedVisibility(visible=toast.isNotEmpty(),modifier=Modifier.align(Alignment.BottomCenter).padding(10.dp),enter=fadeIn()+slideInVertically{it/2},exit=fadeOut()){
     Surface(color=Color.White.copy(alpha=.89f),shape=CircleShape){
